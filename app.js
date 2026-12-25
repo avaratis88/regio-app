@@ -50,12 +50,20 @@ function start() {
       ladeFeld('Inhaltsdatei laden'), anleitung(true));
     return;
   }
-  const out = [];
-  for (const r of [...new Set(daten.bloecke.map(b => b.region))]) {
-    out.push(h('h2', {}, r), ...daten.bloecke.filter(b => b.region === r).map(b =>
-      h('button', { class: 'blk', type: 'button', on: () => oeffne(b) }, b.name, h('span', {}, '›'))));
-  }
-  app.replaceChildren(...out);
+  const farben = ['#ffd84a', '#4fe0d0', '#ff9a6b', '#c9a0ff', '#7fb6ff', '#b8f2a0'];
+  const teile = [...new Set(daten.bloecke.map(b => b.region))].map((r, i) => {
+    const liste_ = daten.bloecke.filter(b => b.region === r);
+    return [r, farben[i % farben.length], h('section', { class: 'region', c: farben[i % farben.length] },
+      h('h2', {}, r, h('span', {}, String(liste_.length))),
+      h('div', { class: 'kacheln' }, liste_.map(b => h('button', { class: 'kachel', type: 'button', on: () => oeffne(b) },
+        b.sonos?.[0] ? h('img', { src: bild(b.sonos[0].bild), alt: '', loading: 'lazy', decoding: 'async' }) : null,
+        h('span', {}, b.name)))))];
+  });
+  const sprung = h('nav', { class: 'sprung', 'aria-label': 'Regionen' }, teile.map(([r, f, e]) =>
+    h('button', { type: 'button', c: f, on: () => {
+      e.style.scrollMarginTop = sprung.offsetHeight + $('header').offsetHeight + 'px'; e.scrollIntoView();
+    } }, r)));
+  app.replaceChildren(sprung, ...teile.map(t => t[2]));
 }
 function ladeFeld(knopf) {
   const feld = h('textarea', { rows: 4, 'aria-label': 'Text der Inhaltsdatei', placeholder: 'Oder hier den Text der .txt einfügen', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' });

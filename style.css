@@ -18,8 +18,6 @@ p{margin:6px 0}.mut{color:var(--mut);font-size:14px}
 ul,ol{margin:6px 0;padding-left:22px}li{margin:6px 0}
 .btn{display:block;width:100%;min-height:50px;border-radius:12px;background:var(--acc);color:var(--on);font-weight:650;margin:14px 0}
 .btn.sec{background:var(--card);color:var(--fg);border:1px solid var(--line);font-weight:500}
-.blk{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:56px;text-align:left;border-bottom:1px solid var(--line);font-size:17px}
-.blk span{color:var(--mut)}
 /* Bilder links, Strukturen rechts */
 .duo{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:8px;align-items:start}
 .pics{display:grid;gap:8px;min-width:0}
@@ -79,3 +77,13 @@ figure{margin:0}figcaption{margin-top:4px}
 .galerie{margin:14px 0 22px}.galerie img{display:block;width:100%;height:auto;border-radius:8px}
 .sprung{position:sticky;top:calc(48px + env(safe-area-inset-top));z-index:4;display:flex;flex-wrap:wrap;gap:6px;padding:8px 0;background:var(--bg)}
 .sprung button{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:18px;background:var(--card);font-size:14px}
+/* Startseite */
+.sprung button[style]{border-color:var(--c);color:var(--c)}
+.region h2{display:flex;align-items:center;gap:9px;margin:18px 0 10px}
+.region h2::before{content:"";width:5px;height:20px;border-radius:3px;background:var(--c)}
+.region h2 span{color:var(--mut);font-weight:400;font-size:14px}
+.kacheln{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.kachel{display:flex;flex-direction:column;text-align:left;border-radius:14px;overflow:hidden;background:var(--card);border:1px solid var(--line);border-bottom:3px solid var(--c)}
+.kachel img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:#000}
+.kachel span{padding:8px 10px 10px;font-size:14px;font-weight:600;line-height:1.25;overflow-wrap:anywhere;hyphens:auto}
+.kachel:active{transform:scale(.98)}
