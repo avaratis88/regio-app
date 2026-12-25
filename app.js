@@ -227,6 +227,8 @@ function vBlock() {
   return [h('div', { class: 'duo' }, pics, list),
     h('p', { class: 'mut' }, `${block.seite} Gestrichelt: Grenze nicht sicher oder Sollverlauf. Sono: ${block.sonos[sono].quelle}; Markierungen und Schemata selbst gezeichnet.`),
     h('h2', {}, 'Vorgehen'), liste('ol', block.schritte),
+    ...(block.ablauf ? [h('h2', {}, 'Schritt für Schritt'), h('div', { class: 'two' }, block.ablauf.map(z => h('div', {}, zeichnung(z)))),
+      h('p', { class: 'mut' }, block.ablauf[0].quelle)] : []),
     h('h2', {}, 'Eckdaten'), h('dl', { class: 'facts' }, block.fakten.flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)])),
     h('h2', {}, 'Risiken'), h('p', {}, block.risiken)];
 }
