@@ -50,20 +50,74 @@ function start() {
       ladeFeld('Inhaltsdatei laden'), anleitung(true));
     return;
   }
-  const farben = ['#ffd84a', '#4fe0d0', '#ff9a6b', '#c9a0ff', '#7fb6ff', '#b8f2a0'];
-  const teile = [...new Set(daten.bloecke.map(b => b.region))].map((r, i) => {
-    const liste_ = daten.bloecke.filter(b => b.region === r);
-    return [r, farben[i % farben.length], h('section', { class: 'region', c: farben[i % farben.length] },
-      h('h2', {}, r, h('span', {}, String(liste_.length))),
-      h('div', { class: 'kacheln' }, liste_.map(b => h('button', { class: 'kachel', type: 'button', on: () => oeffne(b) },
-        b.sonos?.[0] ? h('img', { src: bild(b.sonos[0].bild), alt: '', loading: 'lazy', decoding: 'async' }) : null,
-        h('span', {}, b.name)))))];
-  });
-  const sprung = h('nav', { class: 'sprung', 'aria-label': 'Regionen' }, teile.map(([r, f, e]) =>
-    h('button', { type: 'button', c: f, on: () => {
-      e.style.scrollMarginTop = sprung.offsetHeight + $('header').offsetHeight + 'px'; e.scrollIntoView();
-    } }, r)));
-  app.replaceChildren(sprung, ...teile.map(t => t[2]));
+  menue();
+}
+
+/* ---------- Inhaltsmenü mit Körperauswahl ---------- */
+const TEILE = { hals: 'Kopf/Hals', schulter: 'Schulter', oberarm: 'Oberarm', ellenbogen: 'Ellenbogen', unterarm: 'Unterarm', hand: 'Hand',
+  brust: 'Brustkorb', ruecken: 'Rücken', bauch: 'Bauch', huefte: 'Hüfte/Leiste', oberschenkel: 'Oberschenkel', knie: 'Knie', unterschenkel: 'Unterschenkel', fuss: 'Fuß' };
+// nur eigene Zuordnung nach Block-Kennung; abgeleitet aus Indikation und Ausbreitung in der Inhaltsdatei
+const ORTE = {
+  cervicalis: 'hals schulter', interskalenaer: 'schulter oberarm', supraklavikulaer: 'schulter oberarm ellenbogen unterarm hand',
+  infraklavikulaer: 'oberarm ellenbogen unterarm hand', kostoklavikulaer: 'schulter oberarm ellenbogen unterarm hand', axillaer: 'oberarm ellenbogen unterarm hand',
+  schulter: 'schulter', ellenbogen: 'hand', unterarm: 'hand',
+  lumbalplexus: 'huefte oberschenkel knie unterschenkel', fasciailiaca: 'huefte oberschenkel knie unterschenkel', peng: 'huefte',
+  femoralis: 'huefte oberschenkel knie unterschenkel fuss', adduktorenkanal: 'knie unterschenkel fuss', lfcn: 'huefte oberschenkel',
+  obturatorius: 'huefte oberschenkel knie', 'ischiadicus-proximal': 'huefte oberschenkel knie unterschenkel fuss', popliteal: 'unterschenkel fuss',
+  genikular: 'knie', ipack: 'knie', knoechel: 'fuss',
+  interkostal: 'brust bauch', pecs: 'brust', serratus: 'brust', paravertebral: 'brust ruecken', esp: 'ruecken', tap: 'bauch huefte', rektus: 'bauch', ql: 'bauch' };
+let ort = null;
+const FARBE = { 'Hals': 'hals', 'Obere Extremität': 'arm', 'Untere Extremität': 'bein', 'Rumpf': 'rumpf' };
+
+function figur(hinten) {
+  const el = (tag, a) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); return e; };
+  const svg_ = el('svg', { viewBox: '0 0 200 452', class: 'figur' });
+  const teil = (id, ...formen) => {
+    const g = el('g', { class: 'teil', 'data-ort': id, role: 'button', tabindex: '0', 'aria-label': `${TEILE[id]}${hinten ? ', Rückansicht' : ''}` });
+    for (const [tag, a] of formen) { g.append(el(tag, { ...a, class: 'treffer' }), el(tag, a)); }
+    const w = () => waehleOrt(id);
+    g.addEventListener('click', w);
+    g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); w(); } });
+    svg_.append(g);
+  };
+  const p = d => ['path', { d }];
+  const beide = d => [p(d), ['path', { d, transform: 'matrix(-1 0 0 1 200 0)' }]];
+  if (hinten) teil('ruecken', p('M80 88H120L134 100L128 150L124 214H76L72 150L66 100Z'));
+  else {
+    teil('brust', p('M80 88H120L134 100L129 150H71L66 100Z'));
+    teil('bauch', p('M71 153H129L124 214H76Z'));
+  }
+  teil('hals', ['ellipse', { cx: 100, cy: 36, rx: 23, ry: 28 }], p('M89 63H111L113 84H87Z'));
+  teil('schulter', ...beide('M84 86L68 87Q50 90 46 112L64 118L66 99L78 88Z'));
+  teil('oberarm', ...beide('M45 115L64 121L56 170L36 165Z'));
+  teil('ellenbogen', ...beide('M35 168L55 173L49 198L30 193Z'));
+  teil('unterarm', ...beide('M29 196L48 201L35 253L20 249Z'));
+  teil('hand', ...beide('M19 252L35 256L32 278Q27 290 17 286L8 282Q7 270 13 262Z'));
+  teil('huefte', p('M76 217H124L130 256L101 262H99L70 256Z'));
+  teil('oberschenkel', ...beide('M70 259L98 265L95 327L76 326Z'));
+  teil('knie', ...beide('M76 329L95 330L93 356L77 355Z'));
+  teil('unterschenkel', ...beide('M77 358L93 359L90 422L80 421Z'));
+  teil('fuss', ...beide('M80 424L90 425L93 440Q92 447 82 446L70 444Q70 436 80 432Z'));
+  return h('figure', {}, svg_, h('figcaption', {}, hinten ? 'hinten' : 'vorn'));
+}
+
+function menue() {
+  const liste_ = h('div', { id: 'liste' });
+  app.replaceChildren(h('div', { class: 'menue' },
+    h('div', { class: 'koerper' }, h('div', { class: 'figuren' }, figur(false), figur(true))), liste_));
+  fuelle();
+}
+function waehleOrt(id) { ort = ort === id || id == null ? null : id; fuelle(); }
+function fuelle() {
+  const passt = b => !ort || (ORTE[b.id] || '').split(' ').includes(ort);
+  const treffer = daten.bloecke.filter(passt);
+  for (const g of document.querySelectorAll('[data-ort]')) g.setAttribute('aria-pressed', String(g.dataset.ort === ort));
+  $('#liste').replaceChildren(
+    h('div', { class: 'status', role: 'status' }, h('span', {}, h('b', {}, ort ? TEILE[ort] : 'Alle Blöcke'), ` ${treffer.length}`),
+      ort ? h('button', { type: 'button', on: () => waehleOrt(null) }, 'Alle anzeigen') : h('span', { class: 'mut' }, 'Körperteil antippen zum Filtern')),
+    ...[...new Set(treffer.map(b => b.region))].map(r => h('section', { class: 'region ' + (FARBE[r] || '') },
+      h('h2', {}, r, h('span', {}, String(treffer.filter(b => b.region === r).length))),
+      h('ul', {}, treffer.filter(b => b.region === r).map(b => h('li', {}, h('button', { type: 'button', on: () => oeffne(b) }, b.name, h('i', {}, '›'))))))));
 }
 function ladeFeld(knopf) {
   const feld = h('textarea', { rows: 4, 'aria-label': 'Text der Inhaltsdatei', placeholder: 'Oder hier den Text der .txt einfügen', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' });
@@ -151,7 +205,7 @@ function vBlock() {
     }),
     ...(block.fotos || []).map(f => h('div', {}, h('div', { class: 'seg' }, h('button', { type: 'button', disabled: true }, f.titel)),
       h('div', { class: 'pic foto' }, h('img', { src: bild(f.bild), alt: f.titel })))));
-  const list = h('div', { class: 'list' }, h('button', { type: 'button', c: '#e9efee', 'data-l': '*', on: () => waehle('*') }, 'Alle'),
+  const list = h('div', { class: 'list' }, h('button', { type: 'button', c: '#9db0b0', 'data-l': '*', on: () => waehle('*') }, 'Alle'),
     block.strukturen.map(s => h('button', { type: 'button', c: s.farbe, 'data-l': s.id, on: () => waehle(s.id) }, s.kurz)));
   return [h('div', { class: 'duo' }, pics, list),
     h('p', { class: 'mut' }, `${block.seite} Gestrichelt: Grenze nicht sicher oder Sollverlauf. Sono: ${block.sonos[sono].quelle}; Markierungen und Schemata selbst gezeichnet.`),
