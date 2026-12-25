@@ -1,7 +1,7 @@
 'use strict';
 const $ = s => document.querySelector(s);
 const app = $('#app'), tabs = $('#tabs');
-let daten = null, block = null, tab = 'block', wahl = null, sono = 0, tome = 0;
+let daten = null, block = null, tab = 'block', wahl = null, sono = 0;
 
 /* ---------- Speicher (nur auf diesem Gerät) ---------- */
 const db = () => new Promise((ok, no) => {
@@ -87,7 +87,7 @@ function verwalten() {
     ladeFeld('Neue Inhaltsdatei laden'), anleitung(false), weg);
 }
 function oeffne(b) {
-  block = b; tab = 'block'; wahl = null; sono = tome = 0;
+  block = b; tab = 'block'; wahl = null; sono = 0;
   $('#back').hidden = false; $('#more').hidden = true; $('#title').textContent = b.name; zeichne(); scrollTo(0, 0);
 }
 function zeichne() {
@@ -175,14 +175,17 @@ function markiere() {
     h('button', { type: 'button', 'aria-label': 'Auswahl aufheben', on: () => waehle(st.id) }, '×')));
 }
 function vTome() {
-  const a = block.ausbreitung, t = a[tome];
-  return [seg(a.map(x => x.titel), tome, n => { tome = n; zeichne(); }),
-    h('div', { class: t.breit ? 'tome breit' : 'tome' }, h('img', { src: bild(t.bild), alt: t.titel }), liste('ul', t.text)),
-    h('p', { class: 'mut' }, (t.titel === 'Innervation' ? '' : 'Rot: erwartete Ausbreitung. ') + block.ausbreitungQuelle)];
+  const a = block.ausbreitung;
+  return [...a.flatMap(t => [h('h2', {}, t.titel),
+      h('div', { class: t.breit ? 'tome breit' : 'tome' }, h('img', { src: bild(t.bild), alt: t.titel }), liste('ul', t.text))]),
+    a.length === 1 ? h('p', { class: 'mut' }, 'Für diesen Block ist nur diese Grafik aus dem Buch hinterlegt.') : null,
+    h('p', { class: 'mut' }, (a[0].titel === 'Innervation' ? '' : 'Rot: erwartete Ausbreitung. ') + block.ausbreitungQuelle)].filter(Boolean);
 }
 function vLage() {
-  const l = block.lagerung;
-  return [h('div', { class: 'two' }, h('div', { class: 'pic' }, svg(l.svg)),
+  const l = block.lagerung, fotos = block.fotos || [];
+  const sonde = fotos.length ? [h('h2', {}, 'Schallkopf ansetzen'), h('div', { class: 'two' }, fotos.map(f =>
+    h('figure', {}, h('div', { class: 'pic foto' }, h('img', { src: bild(f.bild), alt: f.titel })), h('figcaption', { class: 'mut' }, f.titel))))] : [];
+  return [...sonde, h('h2', {}, 'Lagern'), h('div', { class: 'two' }, h('div', { class: 'pic' }, svg(l.svg)),
     h('div', { class: 'pic' }, h('img', { src: bild(l.bild), alt: 'Lagerung' }))),
     liste('ul', l.punkte), h('p', { class: 'mut' }, `${l.svgHinweis} Foto: ${l.quelle}`)];
 }
