@@ -76,3 +76,4 @@ h3{font-size:15px;margin:14px 0 2px;color:var(--acc);font-weight:600}
 .duo .seg{flex-wrap:wrap;row-gap:0}
 @media (min-width:640px){.pics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 figure{margin:0}figcaption{margin-top:4px}
+.galerie{margin:14px 0 22px}.galerie img{display:block;width:100%;height:auto;border-radius:8px}

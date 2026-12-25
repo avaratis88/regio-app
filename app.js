@@ -1,7 +1,7 @@
 'use strict';
 const $ = s => document.querySelector(s);
 const app = $('#app'), tabs = $('#tabs');
-let daten = null, block = null, tab = 'block', wahl = null, sono = 0;
+let daten = null, block = null, tab = 'block', wahl = null, sono = 0, kat = null;
 
 /* ---------- Speicher (nur auf diesem Gerät) ---------- */
 const db = () => new Promise((ok, no) => {
@@ -73,7 +73,7 @@ function anleitung(offen) {
     teil('Einrichten', ['In Safari auf Teilen tippen, dann „Zum Home-Bildschirm“.', 'Die App ab jetzt vom Home-Bildschirm starten. Safari und die App speichern getrennt, also den Inhalt erst dort laden.']),
     teil('Inhalt als Datei laden', ['Die .txt in „Dateien“ sichern.', 'Hier „Inhaltsdatei laden“ antippen und die Datei auswählen.']),
     teil('Inhalt als Text einfügen', ['Die .txt öffnen, alles auswählen und kopieren.', 'Hier ins Textfeld tippen und „Einsetzen“ wählen. Der Text wird sofort übernommen.', 'Kommt „unvollständig“, wurde nicht alles kopiert. Dann den Weg über die Datei nehmen.']),
-    teil('Benutzen', ['Eintrag in der Liste rechts oder Struktur im Bild antippen: Sie wird in allen Bildern markiert. Nochmal tippen hebt die Auswahl auf.', '„Alle“ zeigt sämtliche Markierungen im Sonobild.', 'Der Pfeil unten rechts vergrößert ein Bild.', 'Gestrichelt heißt: Grenze nicht sicher oder Sollverlauf.', 'Unten wechselst du zwischen Block, Ausbreitung und Lagerung.']),
+    teil('Benutzen', ['Eintrag in der Liste rechts oder Struktur im Bild antippen: Sie wird in allen Bildern markiert. Nochmal tippen hebt die Auswahl auf.', '„Alle“ zeigt sämtliche Markierungen im Sonobild.', 'Der Pfeil unten rechts vergrößert ein Bild.', 'Gestrichelt heißt: Grenze nicht sicher oder Sollverlauf.', 'Unten wechselst du zwischen Block, Ausbreitung, Lagerung und Bilder.']),
     teil('Inhalt aktualisieren', ['Auf der Startseite oben rechts „Inhalt“ antippen.', 'Neue Datei laden oder neuen Text einfügen. Der alte Inhalt wird ersetzt.']));
 }
 function verwalten() {
@@ -87,14 +87,14 @@ function verwalten() {
     ladeFeld('Neue Inhaltsdatei laden'), anleitung(false), weg);
 }
 function oeffne(b) {
-  block = b; tab = 'block'; wahl = null; sono = 0;
+  block = b; tab = 'block'; wahl = null; sono = 0; kat = null;
   $('#back').hidden = false; $('#more').hidden = true; $('#title').textContent = b.name; zeichne(); scrollTo(0, 0);
 }
 function zeichne() {
   tabs.hidden = false;
-  tabs.replaceChildren(...[['block', 'Block'], ['tome', 'Ausbreitung'], ['lage', 'Lagerung']].map(([k, t]) =>
+  tabs.replaceChildren(...[['block', 'Block'], ['tome', 'Ausbreitung'], ['lage', 'Lagerung'], ...(block.bilder?.length ? [['bilder', 'Bilder']] : [])].map(([k, t]) =>
     h('button', { type: 'button', 'aria-selected': String(tab === k), on: () => { tab = k; zeichne(); scrollTo(0, 0); } }, t)));
-  app.replaceChildren(...{ block: vBlock, tome: vTome, lage: vLage }[tab]());
+  app.replaceChildren(...{ block: vBlock, tome: vTome, lage: vLage, bilder: vBilder }[tab]());
   if (tab === 'block') markiere();
 }
 const seg = (titel, i, fn) => h('div', { class: 'seg' }, titel.map((t, n) =>
@@ -188,6 +188,18 @@ function vLage() {
   return [...sonde, h('h2', {}, 'Lagern'), h('div', { class: 'two' }, h('div', { class: 'pic' }, svg(l.svg)),
     h('div', { class: 'pic' }, h('img', { src: bild(l.bild), alt: 'Lagerung' }))),
     liste('ul', l.punkte), h('p', { class: 'mut' }, `${l.svgHinweis} Foto: ${l.quelle}`)];
+}
+
+const KAT = { sono: 'Sono', lag: 'Lagerung', nadel: 'Kanüle', anat: 'Anatomie', vert: 'Ausbreitung', sonst: 'Sonstiges' };
+function vBilder() {
+  const alle = block.bilder, da = Object.keys(KAT).filter(k => alle.some(b => b.k.includes(k)));
+  const liste_ = alle.filter(b => !kat || b.k.includes(kat));
+  return [seg(['Alle', ...da.map(k => KAT[k])], kat ? da.indexOf(kat) + 1 : 0, n => { kat = n ? da[n - 1] : null; zeichne(); }),
+    ...liste_.map(b => {
+      const img = h('img', { src: bild(b.bild), alt: b.text, width: b.w, height: b.h, loading: 'lazy', decoding: 'async' });
+      return h('figure', { class: 'galerie' }, lupe(h('div', { class: 'pic' }, img), b.w / b.h),
+        h('figcaption', {}, b.text), h('figcaption', { class: 'mut' }, b.q));
+    })];
 }
 
 /* ---------- Laden ---------- */
