@@ -46,9 +46,8 @@ function start() {
   block = null; tabs.hidden = true; $('#back').hidden = true; $('#title').textContent = 'Regio'; $('#more').hidden = !daten;
   if (!daten) {
     app.replaceChildren(h('h2', {}, 'Inhalt laden'),
-      h('p', {}, 'Diese App ist leer. Lade einmal deine Inhaltsdatei (.txt). Sie bleibt nur auf diesem Gerät, danach geht alles offline.'),
-      h('button', { class: 'btn', type: 'button', on: () => $('#file').click() }, 'Inhaltsdatei laden'),
-      h('p', { class: 'mut' }, 'Am iPhone zuerst über Teilen „Zum Home-Bildschirm“ und die Datei dann in der App vom Home-Bildschirm laden. Safari und die App speichern getrennt.'));
+      h('p', {}, 'Diese App ist leer. Lade einmal deine Inhaltsdatei (.txt) oder füge ihren Text ein. Er bleibt nur auf diesem Gerät, danach geht alles offline.'),
+      ladeFeld('Inhaltsdatei laden'), anleitung(true));
     return;
   }
   const out = [];
@@ -58,6 +57,25 @@ function start() {
   }
   app.replaceChildren(...out);
 }
+function ladeFeld(knopf) {
+  const feld = h('textarea', { rows: 4, 'aria-label': 'Text der Inhaltsdatei', placeholder: 'Oder hier den Text der .txt einfügen', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' });
+  // Eingefügten Text direkt übernehmen: Hunderttausende Zeichen im Feld darzustellen bremst das Handy
+  feld.addEventListener('paste', ev => {
+    const t = ev.clipboardData?.getData('text/plain');
+    if (t && !feld.value) { ev.preventDefault(); uebernimm(t); }
+  });
+  return h('div', {}, h('button', { class: 'btn', type: 'button', on: () => $('#file').click() }, knopf), feld,
+    h('button', { class: 'btn sec', type: 'button', on: () => uebernimm(feld.value) }, 'Text übernehmen'));
+}
+function anleitung(offen) {
+  const teil = (t, a) => [h('h3', {}, t), liste('ol', a)];
+  return h('details', { open: offen }, h('summary', {}, 'Anleitung'),
+    teil('Einrichten', ['In Safari auf Teilen tippen, dann „Zum Home-Bildschirm“.', 'Die App ab jetzt vom Home-Bildschirm starten. Safari und die App speichern getrennt, also den Inhalt erst dort laden.']),
+    teil('Inhalt als Datei laden', ['Die .txt in „Dateien“ sichern.', 'Hier „Inhaltsdatei laden“ antippen und die Datei auswählen.']),
+    teil('Inhalt als Text einfügen', ['Die .txt öffnen, alles auswählen und kopieren.', 'Hier ins Textfeld tippen und „Einsetzen“ wählen. Der Text wird sofort übernommen.', 'Kommt „unvollständig“, wurde nicht alles kopiert. Dann den Weg über die Datei nehmen.']),
+    teil('Benutzen', ['Eintrag in der Liste rechts oder Struktur im Bild antippen: Sie wird in allen Bildern markiert. Nochmal tippen hebt die Auswahl auf.', '„Alle“ zeigt sämtliche Markierungen im Sonobild.', 'Der Pfeil unten rechts vergrößert ein Bild.', 'Gestrichelt heißt: Grenze nicht sicher oder Sollverlauf.', 'Unten wechselst du zwischen Block, Ausbreitung und Lagerung.']),
+    teil('Inhalt aktualisieren', ['Auf der Startseite oben rechts „Inhalt“ antippen.', 'Neue Datei laden oder neuen Text einfügen. Der alte Inhalt wird ersetzt.']));
+}
 function verwalten() {
   block = null; tabs.hidden = true; $('#back').hidden = false; $('#more').hidden = true; $('#title').textContent = 'Inhalt';
   let sicher = false;
@@ -66,7 +84,7 @@ function verwalten() {
     await kv('readwrite', s => s.delete('daten')); daten = null; start();
   } }, 'Inhalt von diesem Gerät löschen');
   app.replaceChildren(h('p', {}, `${daten.bloecke.length} ${daten.bloecke.length === 1 ? 'Block' : 'Blöcke'}, Stand ${daten.stand}.`),
-    h('button', { class: 'btn', type: 'button', on: () => $('#file').click() }, 'Neue Inhaltsdatei laden'), weg);
+    ladeFeld('Neue Inhaltsdatei laden'), anleitung(false), weg);
 }
 function oeffne(b) {
   block = b; tab = 'block'; wahl = null; sono = tome = 0;
@@ -167,18 +185,23 @@ function vLage() {
 }
 
 /* ---------- Laden ---------- */
-$('#file').addEventListener('change', async ev => {
-  const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+async function uebernimm(text) {
+  $('.err')?.remove();
   try {
-    const d = JSON.parse(await f.text());
-    if (d.format !== 'regio-inhalte' || !Array.isArray(d.bloecke) || !d.bloecke.length) throw new Error('Das ist keine Regio-Inhaltsdatei.');
+    text = text.replace(/^\uFEFF/, '').trim();
+    if (!text) throw new Error('Das Textfeld ist leer.');
+    const d = JSON.parse(text);
+    if (d.format !== 'regio-inhalte' || !Array.isArray(d.bloecke) || !d.bloecke.length) throw new Error('Das ist kein Regio-Inhalt.');
     await kv('readwrite', s => s.put(d, 'daten')); daten = d;
     navigator.storage?.persist?.().catch(() => {});
-    start();
+    start(); scrollTo(0, 0);
   } catch (e) {
-    $('.err')?.remove();
-    app.prepend(h('p', { class: 'err', role: 'alert' }, 'Nicht geladen: ' + (e instanceof SyntaxError ? 'Die Datei ist beschädigt oder unvollständig. Bitte neu herunterladen.' : e.message)));
+    app.prepend(h('p', { class: 'err', role: 'alert' }, 'Nicht geladen: ' + (e instanceof SyntaxError ? 'Der Inhalt ist beschädigt oder unvollständig. Bitte die ganze .txt nehmen.' : e.message)));
+    scrollTo(0, 0);
   }
+}
+$('#file').addEventListener('change', async ev => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (f) uebernimm(await f.text());
 });
 $('#back').addEventListener('click', () => { $('#full')?.remove(); start(); });
 $('#more').addEventListener('click', verwalten);
