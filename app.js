@@ -136,7 +136,7 @@ function anleitung(offen) {
     teil('Einrichten', ['In Safari auf Teilen tippen, dann „Zum Home-Bildschirm“.', 'Die App ab jetzt vom Home-Bildschirm starten. Safari und die App speichern getrennt, also den Inhalt erst dort laden.']),
     teil('Inhalt als Datei laden', ['Die .txt in „Dateien“ sichern.', 'Hier „Inhaltsdatei laden“ antippen und die Datei auswählen.']),
     teil('Inhalt als Text einfügen', ['Die .txt öffnen, alles auswählen und kopieren.', 'Hier ins Textfeld tippen und „Einsetzen“ wählen. Der Text wird sofort übernommen.', 'Kommt „unvollständig“, wurde nicht alles kopiert. Dann den Weg über die Datei nehmen.']),
-    teil('Benutzen', ['Eintrag in der Liste rechts oder Struktur im Bild antippen: Sie wird in allen Bildern markiert. Nochmal tippen hebt die Auswahl auf.', '„Alle“ zeigt sämtliche Markierungen im Sonobild.', 'Der Pfeil unten rechts vergrößert ein Bild.', 'Gestrichelt heißt: Grenze nicht sicher oder Sollverlauf.', 'Unten wechselst du zwischen Block, Ausbreitung, Lagerung und Bilder. Bei den Bildern springst du oben zur Kategorie.']),
+    teil('Benutzen', ['Eintrag in der Liste rechts oder Struktur im Bild antippen: Sie wird in allen Bildern markiert. Nochmal tippen hebt die Auswahl auf.', '„Alle“ zeigt sämtliche Markierungen im Sonobild.', 'Der Pfeil unten rechts vergrößert ein Bild. Fotos und Grafiken öffnen sich auch beim Antippen.', 'Gestrichelt heißt: Grenze nicht sicher oder Sollverlauf.', 'Unten wechselst du zwischen Block, Ausbreitung, Lagerung und Bilder. Bei den Bildern springst du oben zur Kategorie.']),
     teil('Inhalt aktualisieren', ['Auf der Startseite oben rechts „Inhalt“ antippen.', 'Neue Datei laden oder neuen Text einfügen. Der alte Inhalt wird ersetzt.']));
 }
 function verwalten() {
@@ -164,12 +164,22 @@ const seg = (titel, i, fn) => h('div', { class: 'seg' }, titel.map((t, n) =>
   h('button', { type: 'button', 'aria-pressed': String(n === i), on: () => fn(n) }, t)));
 
 function lupe(pic, ar) {
-  pic.style.setProperty('--ar', ar);
-  pic.append(h('button', { class: 'zoom', type: 'button', 'aria-label': 'Vergrößern', on: () => {
+  const oeffnen = () => {
     const f = h('div', { id: 'full' }), c = pic.cloneNode(true);
     f.append(c, h('button', { type: 'button', 'aria-label': 'Schließen', on: () => f.remove() }, '×'));
     c.addEventListener('click', tippe); document.body.append(f);
-  } }, h('i', {}, '⤢')));
+  };
+  pic.style.setProperty('--ar', ar);
+  // Bilder ohne antippbare Strukturen öffnen beim Tippen auf das ganze Bild, der Knopfklick läuft mit hoch
+  const ganz = !pic.querySelector('[data-s]');
+  if (ganz) pic.addEventListener('click', oeffnen);
+  pic.append(h('button', { class: 'zoom', type: 'button', 'aria-label': 'Vergrößern', on: ganz ? () => {} : oeffnen }, h('i', {}, '⤢')));
+  return pic;
+}
+function foto(src, alt, klasse = '') {
+  const img = h('img', { src: bild(src), alt }), pic = lupe(h('div', { class: 'pic ' + klasse }, img), 1);
+  const ar = () => pic.style.setProperty('--ar', img.naturalWidth / img.naturalHeight);
+  if (img.complete && img.naturalWidth) ar(); else img.addEventListener('load', ar);
   return pic;
 }
 function tippe(ev) {
@@ -205,7 +215,7 @@ function vBlock() {
       return h('div', {}, h('div', { class: 'seg' }, h('button', { type: 'button', disabled: true }, s.titel)), lupe(pic, vb[2] / vb[3]));
     }),
     ...(block.fotos || []).map(f => h('div', {}, h('div', { class: 'seg' }, h('button', { type: 'button', disabled: true }, f.titel)),
-      h('div', { class: 'pic foto' }, h('img', { src: bild(f.bild), alt: f.titel })))));
+      foto(f.bild, f.titel, 'foto'))));
   const list = h('div', { class: 'list' }, h('button', { type: 'button', c: '#9db0b0', 'data-l': '*', on: () => waehle('*') }, 'Alle'),
     block.strukturen.map(s => h('button', { type: 'button', c: s.farbe, 'data-l': s.id, on: () => waehle(s.id) }, s.kurz)));
   return [h('div', { class: 'duo' }, pics, list),
@@ -240,16 +250,16 @@ function markiere() {
 function vTome() {
   const a = block.ausbreitung;
   return [...a.flatMap(t => [h('h2', {}, t.titel),
-      h('div', { class: t.breit ? 'tome breit' : 'tome' }, h('img', { src: bild(t.bild), alt: t.titel }), liste('ul', t.text))]),
+      h('div', { class: t.breit ? 'tome breit' : 'tome' }, foto(t.bild, t.titel, 'hell'), liste('ul', t.text))]),
     a.length === 1 ? h('p', { class: 'mut' }, 'Für diesen Block ist nur diese Grafik aus dem Buch hinterlegt.') : null,
     h('p', { class: 'mut' }, (a[0].titel === 'Innervation' ? '' : 'Rot: erwartete Ausbreitung. ') + block.ausbreitungQuelle)].filter(Boolean);
 }
 function vLage() {
-  const l = block.lagerung, fotos = block.fotos || [];
+  const l = block.lagerung, fotos = block.fotos || [], lsvg = svg(l.svg), vb = lsvg.getAttribute('viewBox').split(' ');
   const sonde = fotos.length ? [h('h2', {}, 'Schallkopf ansetzen'), h('div', { class: 'two' }, fotos.map(f =>
-    h('figure', {}, h('div', { class: 'pic foto' }, h('img', { src: bild(f.bild), alt: f.titel })), h('figcaption', { class: 'mut' }, f.titel))))] : [];
-  return [...sonde, h('h2', {}, 'Lagern'), h('div', { class: 'two' }, h('div', { class: 'pic' }, svg(l.svg)),
-    h('div', { class: 'pic' }, h('img', { src: bild(l.bild), alt: 'Lagerung' }))),
+    h('figure', {}, foto(f.bild, f.titel, 'foto'), h('figcaption', { class: 'mut' }, f.titel))))] : [];
+  return [...sonde, h('h2', {}, 'Lagern'), h('div', { class: 'two' }, lupe(h('div', { class: 'pic' }, lsvg), vb[2] / vb[3]),
+    foto(l.bild, 'Lagerung')),
     liste('ul', l.punkte), h('p', { class: 'mut' }, `${l.svgHinweis} Foto: ${l.quelle}`)];
 }
 

@@ -50,11 +50,11 @@ ul,ol{margin:6px 0;padding-left:22px}li{margin:6px 0}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:6px 0}
 .facts dt{color:var(--mut)}.facts dd{margin:0}
 .tome{display:grid;grid-template-columns:minmax(120px,42%) 1fr;gap:14px;align-items:start}
-.tome img{width:100%;border-radius:8px;background:#fff}
+.pic.hell{background:#fff}
 .tome ul{padding-left:18px;margin-top:0}
 .two{display:grid;gap:12px}
 #full{position:fixed;inset:0;z-index:20;background:#000;overflow:auto;display:flex}
-#full .pic{margin:auto;width:100%;flex:none;border-radius:0}
+#full .pic{margin:auto;width:100%;max-width:none;flex:none;border-radius:0}
 #full .zoom{display:none}
 #full>button{position:fixed;right:env(safe-area-inset-right);top:env(safe-area-inset-top);width:52px;height:52px;font-size:28px;background:rgba(0,0,0,.6);z-index:1}
 @media (min-width:640px){.duo{grid-template-columns:minmax(0,1fr) 150px}.pics{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr 1fr}}
@@ -66,7 +66,7 @@ textarea::placeholder{color:var(--mut)}
 .err{padding:10px 12px;border-radius:10px;background:#4a1c1a}
 summary{min-height:44px;display:list-item;padding:10px 0;font-size:17px;font-weight:650;cursor:pointer}
 h3{font-size:15px;margin:14px 0 2px;color:var(--acc);font-weight:600}
-.pic.foto{max-width:240px}
+.pic.foto{max-width:240px}#full .pic.foto{max-width:none}
 .tome.breit{grid-template-columns:1fr}
 .duo>.pics{grid-auto-rows:max-content}
 .pics{grid-template-columns:minmax(0,1fr)}
