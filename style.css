@@ -56,7 +56,7 @@ ul,ol{margin:6px 0;padding-left:22px}li{margin:6px 0}
 #full{position:fixed;inset:0;z-index:20;background:#000;overflow:auto;display:flex}
 #full .pic{margin:auto;width:100%;max-width:none;flex:none;border-radius:0}
 #full .zoom{display:none}
-#full>button{position:fixed;right:env(safe-area-inset-right);top:env(safe-area-inset-top);width:52px;height:52px;font-size:28px;background:rgba(0,0,0,.6);z-index:1}
+#full>button{color:#fff;position:fixed;right:env(safe-area-inset-right);top:env(safe-area-inset-top);width:52px;height:52px;font-size:28px;background:rgba(0,0,0,.6);z-index:1}
 @media (min-width:640px){.duo{grid-template-columns:minmax(0,1fr) 150px}.pics{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr 1fr}}
 @media (orientation:landscape){#full .pic{width:min(100%,calc(100dvh*var(--ar)))}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

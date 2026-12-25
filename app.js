@@ -185,6 +185,10 @@ function foto(src, alt, klasse = '') {
 function tippe(ev) {
   const t = ev.target.closest('[data-s]'); if (t) waehle(t.dataset.s);
 }
+function zeichnung(z) {
+  const g = svg(z.svg), vb = g.getAttribute('viewBox').split(' ');
+  return lupe(h('div', { class: 'pic' }, g), vb[2] / vb[3]);
+}
 function sonoBild(i) {
   const s = block.sonos[i], ov = document.createElementNS(NS, 'svg');
   ov.setAttribute('viewBox', `0 0 ${s.w} ${s.h}`); ov.setAttribute('class', 'ov');
@@ -214,6 +218,8 @@ function vBlock() {
       const pic = h('div', { class: 'pic sch' }, g); pic.addEventListener('click', tippe);
       return h('div', {}, h('div', { class: 'seg' }, h('button', { type: 'button', disabled: true }, s.titel)), lupe(pic, vb[2] / vb[3]));
     }),
+    ...(block.zeichnungen || []).filter(z => z.sono == null || z.sono === sono).map(z =>
+      h('div', {}, h('div', { class: 'seg' }, h('button', { type: 'button', disabled: true }, z.titel)), zeichnung(z))),
     ...(block.fotos || []).map(f => h('div', {}, h('div', { class: 'seg' }, h('button', { type: 'button', disabled: true }, f.titel)),
       foto(f.bild, f.titel, 'foto'))));
   const list = h('div', { class: 'list' }, h('button', { type: 'button', c: '#9db0b0', 'data-l': '*', on: () => waehle('*') }, 'Alle'),
@@ -255,10 +261,13 @@ function vTome() {
     h('p', { class: 'mut' }, (a[0].titel === 'Innervation' ? '' : 'Rot: erwartete Ausbreitung. ') + block.ausbreitungQuelle)].filter(Boolean);
 }
 function vLage() {
-  const l = block.lagerung, fotos = block.fotos || [], lsvg = svg(l.svg), vb = lsvg.getAttribute('viewBox').split(' ');
-  const sonde = fotos.length ? [h('h2', {}, 'Schallkopf ansetzen'), h('div', { class: 'two' }, fotos.map(f =>
+  const l = block.lagerung, fotos = block.fotos || [];
+  const z = block.zeichnungen || [];
+  const sonde = fotos.length || z.length ? [h('h2', {}, 'Schallkopf ansetzen'),
+    ...z.map(x => h('figure', { class: 'galerie' }, zeichnung(x), h('figcaption', {}, x.titel), h('figcaption', { class: 'mut' }, x.quelle))),
+    h('div', { class: 'two' }, fotos.map(f =>
     h('figure', {}, foto(f.bild, f.titel, 'foto'), h('figcaption', { class: 'mut' }, f.titel))))] : [];
-  return [...sonde, h('h2', {}, 'Lagern'), h('div', { class: 'two' }, lupe(h('div', { class: 'pic' }, lsvg), vb[2] / vb[3]),
+  return [...sonde, h('h2', {}, 'Lagern'), h('div', { class: 'two' }, zeichnung(l),
     foto(l.bild, 'Lagerung')),
     liste('ul', l.punkte), h('p', { class: 'mut' }, `${l.svgHinweis} Foto: ${l.quelle}`)];
 }
