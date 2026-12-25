@@ -77,3 +77,5 @@ h3{font-size:15px;margin:14px 0 2px;color:var(--acc);font-weight:600}
 @media (min-width:640px){.pics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 figure{margin:0}figcaption{margin-top:4px}
 .galerie{margin:14px 0 22px}.galerie img{display:block;width:100%;height:auto;border-radius:8px}
+.sprung{position:sticky;top:calc(48px + env(safe-area-inset-top));z-index:4;display:flex;flex-wrap:wrap;gap:6px;padding:8px 0;background:var(--bg)}
+.sprung button{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:18px;background:var(--card);font-size:14px}
