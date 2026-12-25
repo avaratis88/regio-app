@@ -65,9 +65,10 @@ const ORTE = {
   femoralis: 'huefte oberschenkel knie unterschenkel fuss', adduktorenkanal: 'knie unterschenkel fuss', lfcn: 'huefte oberschenkel',
   obturatorius: 'huefte oberschenkel knie', 'ischiadicus-proximal': 'huefte oberschenkel knie unterschenkel fuss', popliteal: 'unterschenkel fuss',
   genikular: 'knie', ipack: 'knie', knoechel: 'fuss',
-  interkostal: 'brust bauch', pecs: 'brust', serratus: 'brust', paravertebral: 'brust ruecken', esp: 'ruecken', tap: 'bauch huefte', rektus: 'bauch', ql: 'bauch' };
+  interkostal: 'brust bauch', pecs: 'brust', serratus: 'brust', paravertebral: 'brust ruecken', esp: 'ruecken', tap: 'bauch huefte', rektus: 'bauch', ql: 'bauch',
+  spinale: 'ruecken bauch huefte oberschenkel knie unterschenkel fuss', pda: 'ruecken brust bauch huefte oberschenkel knie unterschenkel fuss', kaudal: 'huefte' };
 let ort = null;
-const FARBE = { 'Hals': 'hals', 'Obere Extremität': 'arm', 'Untere Extremität': 'bein', 'Rumpf': 'rumpf' };
+const FARBE = { 'Hals': 'hals', 'Obere Extremität': 'arm', 'Untere Extremität': 'bein', 'Rumpf': 'rumpf', 'Neuraxial': 'neuro' };
 
 function figur(hinten) {
   const el = (tag, a) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); return e; };

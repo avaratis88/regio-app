@@ -78,9 +78,9 @@ figure{margin:0}figcaption{margin-top:4px}
 .sprung{position:sticky;top:calc(48px + env(safe-area-inset-top));z-index:4;display:flex;flex-wrap:wrap;gap:6px;padding:8px 0;background:var(--bg)}
 .sprung button{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:18px;background:var(--card);font-size:14px}
 /* Inhaltsmenü */
-:root{--hals:#ffd84a;--arm:#4fe0d0;--bein:#ff9a6b;--rumpf:#c9a0ff;--koerper:#33454a;--wahl:#ffd84a}
+:root{--hals:#ffd84a;--arm:#4fe0d0;--bein:#ff9a6b;--rumpf:#c9a0ff;--neuro:#7fb6ff;--koerper:#33454a;--wahl:#ffd84a}
 @media (prefers-color-scheme:light){
-  :root{--bg:#f3f5f5;--card:#fff;--line:#dbe2e2;--fg:#132022;--mut:#5a6b6d;--acc:#8a6a00;--on:#fff;--hals:#a87900;--arm:#00857a;--bein:#c2541d;--rumpf:#7a48c4;--koerper:#c3cfd0;--wahl:#e8a800}
+  :root{--bg:#f3f5f5;--card:#fff;--line:#dbe2e2;--fg:#132022;--mut:#5a6b6d;--acc:#8a6a00;--on:#fff;--hals:#a87900;--arm:#00857a;--bein:#c2541d;--rumpf:#7a48c4;--neuro:#1d63b8;--koerper:#c3cfd0;--wahl:#e8a800}
   h3{color:var(--acc)}.err{background:#fbe0de}
 }
 .menue{display:grid;gap:6px}
@@ -97,7 +97,7 @@ figure{margin:0}figcaption{margin-top:4px}
 .status b{font-size:18px}.status span{color:var(--mut)}.status b{color:var(--fg)}
 .status button{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-size:15px}
 .region{--c:var(--mut);margin-top:16px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:14px;overflow:hidden}
-.region.hals{--c:var(--hals)}.region.arm{--c:var(--arm)}.region.bein{--c:var(--bein)}.region.rumpf{--c:var(--rumpf)}
+.region.hals{--c:var(--hals)}.region.arm{--c:var(--arm)}.region.bein{--c:var(--bein)}.region.rumpf{--c:var(--rumpf)}.region.neuro{--c:var(--neuro)}
 .region h2{display:flex;justify-content:space-between;align-items:center;margin:0;padding:12px 14px 8px;font-size:13px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--c)}
 .region h2 span{letter-spacing:0;color:var(--mut);font-weight:500}
 .region ul{list-style:none;margin:0;padding:0}.region li{margin:0;border-top:1px solid var(--line)}
