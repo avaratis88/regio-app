@@ -1,0 +1,186 @@
+'use strict';
+const $ = s => document.querySelector(s);
+const app = $('#app'), tabs = $('#tabs');
+let daten = null, block = null, tab = 'block', wahl = null, sono = 0, tome = 0;
+
+/* ---------- Speicher (nur auf diesem Gerät) ---------- */
+const db = () => new Promise((ok, no) => {
+  const r = indexedDB.open('regio', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+});
+async function kv(mode, fn) {
+  const d = await db();
+  return new Promise((ok, no) => {
+    const t = d.transaction('kv', mode), q = fn(t.objectStore('kv'));
+    t.oncomplete = () => { d.close(); ok(q.result); }; t.onerror = t.onabort = () => { d.close(); no(t.error); };
+  });
+}
+
+/* ---------- DOM-Helfer ---------- */
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === 'on') e.addEventListener('click', v); else if (k === 'c') e.style.setProperty('--c', v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...kids.flat().filter(x => x != null)); return e;
+}
+const NS = 'http://www.w3.org/2000/svg';
+// SVG aus der Inhaltsdatei: nur zeichnende Elemente, keine Skripte oder Verweise
+const OK = new Set(['svg', 'g', 'path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'text', 'tspan']);
+function svg(text) {
+  const root = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
+  if (root.nodeName !== 'svg') return h('p', {}, 'Zeichnung nicht lesbar.');
+  for (const e of [...root.querySelectorAll('*')]) {
+    if (!OK.has(e.localName)) { e.remove(); continue; }
+    for (const a of [...e.attributes]) if (/^on|href|^style$/i.test(a.name)) e.removeAttribute(a.name);
+  }
+  return document.importNode(root, true);
+}
+const bild = s => /^data:image\/(jpeg|png|webp);base64,/.test(s) ? s : '';
+const liste = (tag, a) => h(tag, {}, a.map(t => h('li', {}, t)));
+
+/* ---------- Ansichten ---------- */
+function start() {
+  block = null; tabs.hidden = true; $('#back').hidden = true; $('#title').textContent = 'Regio'; $('#more').hidden = !daten;
+  if (!daten) {
+    app.replaceChildren(h('h2', {}, 'Inhalt laden'),
+      h('p', {}, 'Diese App ist leer. Lade einmal deine Inhaltsdatei (.txt). Sie bleibt nur auf diesem Gerät, danach geht alles offline.'),
+      h('button', { class: 'btn', type: 'button', on: () => $('#file').click() }, 'Inhaltsdatei laden'),
+      h('p', { class: 'mut' }, 'Am iPhone zuerst über Teilen „Zum Home-Bildschirm“ und die Datei dann in der App vom Home-Bildschirm laden. Safari und die App speichern getrennt.'));
+    return;
+  }
+  const out = [];
+  for (const r of [...new Set(daten.bloecke.map(b => b.region))]) {
+    out.push(h('h2', {}, r), ...daten.bloecke.filter(b => b.region === r).map(b =>
+      h('button', { class: 'blk', type: 'button', on: () => oeffne(b) }, b.name, h('span', {}, '›'))));
+  }
+  app.replaceChildren(...out);
+}
+function verwalten() {
+  block = null; tabs.hidden = true; $('#back').hidden = false; $('#more').hidden = true; $('#title').textContent = 'Inhalt';
+  let sicher = false;
+  const weg = h('button', { class: 'btn sec', type: 'button', on: async () => {
+    if (!sicher) { sicher = true; weg.textContent = 'Wirklich löschen? Nochmal tippen'; return; }
+    await kv('readwrite', s => s.delete('daten')); daten = null; start();
+  } }, 'Inhalt von diesem Gerät löschen');
+  app.replaceChildren(h('p', {}, `${daten.bloecke.length} ${daten.bloecke.length === 1 ? 'Block' : 'Blöcke'}, Stand ${daten.stand}.`),
+    h('button', { class: 'btn', type: 'button', on: () => $('#file').click() }, 'Neue Inhaltsdatei laden'), weg);
+}
+function oeffne(b) {
+  block = b; tab = 'block'; wahl = null; sono = tome = 0;
+  $('#back').hidden = false; $('#more').hidden = true; $('#title').textContent = b.name; zeichne(); scrollTo(0, 0);
+}
+function zeichne() {
+  tabs.hidden = false;
+  tabs.replaceChildren(...[['block', 'Block'], ['tome', 'Ausbreitung'], ['lage', 'Lagerung']].map(([k, t]) =>
+    h('button', { type: 'button', 'aria-selected': String(tab === k), on: () => { tab = k; zeichne(); scrollTo(0, 0); } }, t)));
+  app.replaceChildren(...{ block: vBlock, tome: vTome, lage: vLage }[tab]());
+  if (tab === 'block') markiere();
+}
+const seg = (titel, i, fn) => h('div', { class: 'seg' }, titel.map((t, n) =>
+  h('button', { type: 'button', 'aria-pressed': String(n === i), on: () => fn(n) }, t)));
+
+function lupe(pic, ar) {
+  pic.style.setProperty('--ar', ar);
+  pic.append(h('button', { class: 'zoom', type: 'button', 'aria-label': 'Vergrößern', on: () => {
+    const f = h('div', { id: 'full' }), c = pic.cloneNode(true);
+    f.append(c, h('button', { type: 'button', 'aria-label': 'Schließen', on: () => f.remove() }, '×'));
+    c.addEventListener('click', tippe); document.body.append(f);
+  } }, h('i', {}, '⤢')));
+  return pic;
+}
+function tippe(ev) {
+  const t = ev.target.closest('[data-s]'); if (t) waehle(t.dataset.s);
+}
+function sonoBild(i) {
+  const s = block.sonos[i], ov = document.createElementNS(NS, 'svg');
+  ov.setAttribute('viewBox', `0 0 ${s.w} ${s.h}`); ov.setAttribute('class', 'ov');
+  // große Flächen zuerst, damit kleine Strukturen darüber antippbar bleiben
+  const teile = block.strukturen.flatMap(st => (st.sono[i] || []).map(f => ({ st, f })));
+  const paths = teile.map(({ st, f }) => {
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', f.d); p.dataset.s = st.id; p.style.setProperty('--c', st.farbe);
+    if (f.u) p.classList.add('u'); if (f.line) p.classList.add('line'); return p;
+  });
+  ov.append(...paths);
+  const pic = h('div', { class: 'pic' }, h('img', { src: bild(s.bild), alt: 'Sonobild ' + s.titel, width: s.w, height: s.h }), ov);
+  pic.addEventListener('click', tippe);
+  requestAnimationFrame(() => {
+    const fl = p => { const b = p.getBBox(); return p.classList.contains('line') ? 0 : b.width * b.height; };
+    ov.append(...paths.map(p => [fl(p), p]).sort((a, b) => b[0] - a[0]).map(x => x[1]));
+  });
+  return lupe(pic, s.w / s.h);
+}
+function vBlock() {
+  const pics = h('div', { class: 'pics' },
+    h('div', {}, seg(block.sonos.map(s => s.titel), sono, n => { sono = n; zeichne(); }), sonoBild(sono)),
+    ...block.schemata.map(s => {
+      const g = svg(s.svg), vb = (g.getAttribute('viewBox') || '0 0 4 3').split(' ');
+      for (const e of g.querySelectorAll('[data-s]')) { const st = block.strukturen.find(x => x.id === e.dataset.s); if (st) e.style.setProperty('--c', st.farbe); }
+      const pic = h('div', { class: 'pic sch' }, g); pic.addEventListener('click', tippe);
+      return h('div', {}, h('div', { class: 'seg' }, h('button', { type: 'button', disabled: true }, s.titel)), lupe(pic, vb[2] / vb[3]));
+    }));
+  const list = h('div', { class: 'list' }, h('button', { type: 'button', c: '#e9efee', 'data-l': '*', on: () => waehle('*') }, 'Alle'),
+    block.strukturen.map(s => h('button', { type: 'button', c: s.farbe, 'data-l': s.id, on: () => waehle(s.id) }, s.kurz)));
+  return [h('div', { class: 'duo' }, pics, list),
+    h('p', { class: 'mut' }, `${block.seite} Gestrichelt: Grenze nicht sicher oder Sollverlauf. Sono: ${block.sonos[sono].quelle}; Markierungen und Schemata selbst gezeichnet.`),
+    h('h2', {}, 'Vorgehen'), liste('ol', block.schritte),
+    h('h2', {}, 'Eckdaten'), h('dl', { class: 'facts' }, block.fakten.flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)])),
+    h('h2', {}, 'Risiken'), h('p', {}, block.risiken)];
+}
+function waehle(id) {
+  wahl = wahl === id ? null : id;
+  const st = block.strukturen.find(s => s.id === wahl);
+  // Struktur nur in einem anderen Sonobild markiert: dorthin wechseln
+  if (st && !(st.sono[sono] || []).length && !$('#full')) {
+    const n = st.sono.findIndex(a => a.length); if (n >= 0) { sono = n; zeichne(); return; }
+  }
+  markiere();
+}
+function markiere() {
+  for (const e of document.querySelectorAll('[data-s]')) e.classList.toggle('on', wahl === '*' ? !!e.closest('.ov') : e.dataset.s === wahl);
+  for (const e of document.querySelectorAll('.sch')) e.classList.toggle('sel', !!wahl && wahl !== '*');
+  for (const e of document.querySelectorAll('[data-l]')) e.setAttribute('aria-pressed', String(e.dataset.l === wahl));
+  $('.info')?.remove();
+  const st = block.strukturen.find(s => s.id === wahl); if (!st) return;
+  const f = st.sono[sono] || [], fehlt = [];
+  if (!f.length) fehlt.push('Im Sonobild nicht markiert.');
+  else if (f.some(x => x.u === 2)) fehlt.push('Im Sono als Sollverlauf eingezeichnet.');
+  else if (f.some(x => x.u)) fehlt.push('Grenze im Sono nicht sicher.');
+  block.schemata.forEach(s => { if (!s.svg.includes(`data-s="${st.id}"`)) fehlt.push(`Im Schema „${s.titel}“ nicht sichtbar.`); });
+  app.append(h('div', { class: 'info', c: st.farbe, role: 'status' }, h('b', {}, st.name), st.text, fehlt.length ? h('em', {}, fehlt.join(' ')) : null,
+    h('button', { type: 'button', 'aria-label': 'Auswahl aufheben', on: () => waehle(st.id) }, '×')));
+}
+function vTome() {
+  const a = block.ausbreitung, t = a[tome];
+  return [seg(a.map(x => x.titel), tome, n => { tome = n; zeichne(); }),
+    h('div', { class: 'tome' }, h('img', { src: bild(t.bild), alt: t.titel }), liste('ul', t.text)),
+    h('p', { class: 'mut' }, `Rot: erwartete Ausbreitung. ${block.ausbreitungQuelle}`)];
+}
+function vLage() {
+  const l = block.lagerung;
+  return [h('div', { class: 'two' }, h('div', { class: 'pic' }, svg(l.svg)),
+    h('div', { class: 'pic' }, h('img', { src: bild(l.bild), alt: 'Lagerung' }))),
+    liste('ul', l.punkte), h('p', { class: 'mut' }, `${l.svgHinweis} Foto: ${l.quelle}`)];
+}
+
+/* ---------- Laden ---------- */
+$('#file').addEventListener('change', async ev => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (d.format !== 'regio-inhalte' || !Array.isArray(d.bloecke) || !d.bloecke.length) throw new Error('Das ist keine Regio-Inhaltsdatei.');
+    await kv('readwrite', s => s.put(d, 'daten')); daten = d;
+    navigator.storage?.persist?.().catch(() => {});
+    start();
+  } catch (e) {
+    $('.err')?.remove();
+    app.prepend(h('p', { class: 'err', role: 'alert' }, 'Nicht geladen: ' + (e instanceof SyntaxError ? 'Die Datei ist beschädigt oder unvollständig. Bitte neu herunterladen.' : e.message)));
+  }
+});
+$('#back').addEventListener('click', () => { $('#full')?.remove(); start(); });
+$('#more').addEventListener('click', verwalten);
+if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker.register('sw.js').catch(() => {});
+kv('readonly', s => s.get('daten')).then(d => { daten = d || null; }).catch(() => {}).then(start);
