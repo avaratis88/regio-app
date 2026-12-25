@@ -133,13 +133,16 @@ function sonoBild(i) {
 }
 function vBlock() {
   const pics = h('div', { class: 'pics' },
+    // Querschnitt passend zum gewählten Sonobild
     h('div', {}, seg(block.sonos.map(s => s.titel), sono, n => { sono = n; zeichne(); }), sonoBild(sono)),
-    ...block.schemata.map(s => {
+    ...block.schemata.filter(s => s.sono == null || s.sono === sono).map(s => {
       const g = svg(s.svg), vb = (g.getAttribute('viewBox') || '0 0 4 3').split(' ');
       for (const e of g.querySelectorAll('[data-s]')) { const st = block.strukturen.find(x => x.id === e.dataset.s); if (st) e.style.setProperty('--c', st.farbe); }
       const pic = h('div', { class: 'pic sch' }, g); pic.addEventListener('click', tippe);
       return h('div', {}, h('div', { class: 'seg' }, h('button', { type: 'button', disabled: true }, s.titel)), lupe(pic, vb[2] / vb[3]));
-    }));
+    }),
+    ...(block.fotos || []).map(f => h('div', {}, h('div', { class: 'seg' }, h('button', { type: 'button', disabled: true }, f.titel)),
+      h('div', { class: 'pic foto' }, h('img', { src: bild(f.bild), alt: f.titel })))));
   const list = h('div', { class: 'list' }, h('button', { type: 'button', c: '#e9efee', 'data-l': '*', on: () => waehle('*') }, 'Alle'),
     block.strukturen.map(s => h('button', { type: 'button', c: s.farbe, 'data-l': s.id, on: () => waehle(s.id) }, s.kurz)));
   return [h('div', { class: 'duo' }, pics, list),
@@ -167,15 +170,15 @@ function markiere() {
   if (!f.length) fehlt.push('Im Sonobild nicht markiert.');
   else if (f.some(x => x.u === 2)) fehlt.push('Im Sono als Sollverlauf eingezeichnet.');
   else if (f.some(x => x.u)) fehlt.push('Grenze im Sono nicht sicher.');
-  block.schemata.forEach(s => { if (!s.svg.includes(`data-s="${st.id}"`)) fehlt.push(`Im Schema „${s.titel}“ nicht sichtbar.`); });
+  block.schemata.filter(s => s.sono == null || s.sono === sono).forEach(s => { if (!s.svg.includes(`data-s="${st.id}"`)) fehlt.push(`Im Schema „${s.titel}“ nicht sichtbar.`); });
   app.append(h('div', { class: 'info', c: st.farbe, role: 'status' }, h('b', {}, st.name), st.text, fehlt.length ? h('em', {}, fehlt.join(' ')) : null,
     h('button', { type: 'button', 'aria-label': 'Auswahl aufheben', on: () => waehle(st.id) }, '×')));
 }
 function vTome() {
   const a = block.ausbreitung, t = a[tome];
   return [seg(a.map(x => x.titel), tome, n => { tome = n; zeichne(); }),
-    h('div', { class: 'tome' }, h('img', { src: bild(t.bild), alt: t.titel }), liste('ul', t.text)),
-    h('p', { class: 'mut' }, `Rot: erwartete Ausbreitung. ${block.ausbreitungQuelle}`)];
+    h('div', { class: t.breit ? 'tome breit' : 'tome' }, h('img', { src: bild(t.bild), alt: t.titel }), liste('ul', t.text)),
+    h('p', { class: 'mut' }, (t.titel === 'Innervation' ? '' : 'Rot: erwartete Ausbreitung. ') + block.ausbreitungQuelle)];
 }
 function vLage() {
   const l = block.lagerung;
