@@ -107,3 +107,17 @@ figure{margin:0}figcaption{margin-top:4px}
   .menue{grid-template-columns:400px minmax(0,1fr);gap:32px;align-items:start;max-width:980px;margin:auto}
   .koerper{position:sticky;top:64px}.figur{max-height:calc(100dvh - 120px)}
 }
+/* Favorit, Notiz, Sicherheits-Karte */
+#fav{width:44px;height:44px;margin-right:-8px;font-size:26px;line-height:44px;color:var(--mut)}#fav[aria-pressed=true]{color:var(--acc)}
+.region.fav{--c:var(--acc)}
+.notiz small{display:block;margin-top:4px;color:var(--mut);font-size:13px}
+.notiz textarea{overflow:hidden}
+.sicher{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px auto 12px;max-width:980px}
+.sicher button{min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:14px;font-weight:600}
+.sicher .rot{background:#c62f28;border-color:#c62f28;color:#fff}
+@media (max-width:430px){.sicher{grid-template-columns:repeat(2,1fr)}}
+.warn{padding:10px 12px;border-radius:10px;border-left:4px solid #e0483f;background:var(--card)}
+.tab{overflow-x:auto;margin:8px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.35}
+th,td{padding:9px 10px;text-align:left;vertical-align:top;border-top:1px solid var(--line)}
+thead th{border-top:0;color:var(--mut);font-weight:600}tbody th{font-weight:600}

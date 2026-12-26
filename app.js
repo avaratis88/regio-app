@@ -2,6 +2,8 @@
 const $ = s => document.querySelector(s);
 const app = $('#app'), tabs = $('#tabs');
 let daten = null, block = null, tab = 'block', wahl = null, sono = 0;
+// eigene Einträge, getrennt vom Inhalt gespeichert: bleiben beim Laden einer neuen Datei und bei App-Updates erhalten
+let notizen = {}, favoriten = [];
 
 /* ---------- Speicher (nur auf diesem Gerät) ---------- */
 const db = () => new Promise((ok, no) => {
@@ -15,6 +17,36 @@ async function kv(mode, fn) {
     const t = d.transaction('kv', mode), q = fn(t.objectStore('kv'));
     t.oncomplete = () => { d.close(); ok(q.result); }; t.onerror = t.onabort = () => { d.close(); no(t.error); };
   });
+}
+
+/* ---------- Eigene Notizen und Favoriten ---------- */
+let notizUhr = 0;
+function notizSichern() {
+  if (!notizUhr) return; clearTimeout(notizUhr); notizUhr = 0;
+  const m = $('.notiz small');
+  kv('readwrite', s => s.put(notizen, 'notizen')).then(() => { if (m) m.textContent = 'Gespeichert'; }, () => { if (m) m.textContent = 'Nicht gespeichert, Speicher prüfen'; });
+}
+function notizFeld() {
+  const id = block.id, stand = h('small', { role: 'status' }, 'Nur auf diesem Gerät. Keine Patientendaten.');
+  const feld = h('textarea', { rows: 2, 'aria-label': 'Eigene Notiz', placeholder: 'z. B. Hausstandard' });
+  feld.value = notizen[id] || '';
+  const hoch = () => { feld.style.height = 'auto'; feld.style.height = feld.scrollHeight + 2 + 'px'; };
+  feld.addEventListener('input', () => {
+    if (feld.value.trim()) notizen[id] = feld.value; else delete notizen[id];
+    hoch(); stand.textContent = 'Speichert …'; clearTimeout(notizUhr); notizUhr = setTimeout(notizSichern, 400);
+  });
+  feld.addEventListener('blur', notizSichern); requestAnimationFrame(hoch);
+  return h('section', { class: 'notiz' }, h('h2', {}, 'Eigene Notiz'), feld, stand);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) notizSichern(); });
+function stern() {
+  const b = $('#fav'); b.hidden = !block; if (!block) return;
+  const an = favoriten.includes(block.id);
+  b.textContent = an ? '★' : '☆'; b.setAttribute('aria-pressed', String(an));
+}
+function merke() {
+  const id = block.id; favoriten = favoriten.includes(id) ? favoriten.filter(x => x !== id) : [...favoriten, id];
+  kv('readwrite', s => s.put(favoriten, 'favoriten')).catch(() => {}); stern();
 }
 
 /* ---------- DOM-Helfer ---------- */
@@ -43,7 +75,7 @@ const liste = (tag, a) => h(tag, {}, a.map(t => h('li', {}, t)));
 
 /* ---------- Ansichten ---------- */
 function start() {
-  block = null; tabs.hidden = true; $('#back').hidden = true; $('#title').textContent = 'Regio'; $('#more').hidden = !daten;
+  notizSichern(); block = null; stern(); tabs.hidden = true; $('#back').hidden = true; $('#title').textContent = 'Regio'; $('#more').hidden = !daten;
   if (!daten) {
     app.replaceChildren(h('h2', {}, 'Inhalt laden'),
       h('p', {}, 'Diese App ist leer. Lade einmal deine Inhaltsdatei (.txt) oder füge ihren Text ein. Er bleibt nur auf diesem Gerät, danach geht alles offline.'),
@@ -104,21 +136,40 @@ function figur(hinten) {
 
 function menue() {
   const liste_ = h('div', { id: 'liste' });
-  app.replaceChildren(h('div', { class: 'menue' },
+  const karten = daten.sicherheit?.karten || [];
+  app.replaceChildren(karten.length ? h('nav', { class: 'sicher', 'aria-label': 'Sicherheit' }, karten.map((k, i) =>
+    h('button', { type: 'button', class: k.dringend ? 'rot' : false, on: () => { sicherheit(i); scrollTo(0, 0); } }, k.kurz))) : '',
+  h('div', { class: 'menue' },
     h('div', { class: 'koerper' }, h('div', { class: 'figuren' }, figur(false), figur(true))), liste_));
   fuelle();
+}
+/* ---------- Sicherheits-Karte ---------- */
+function sicherheit(i) {
+  const { karten } = daten.sicherheit, k = karten[i];
+  block = null; stern(); $('#back').hidden = false; $('#more').hidden = true; $('#title').textContent = k.titel; tabs.hidden = false;
+  tabs.replaceChildren(...karten.map((x, n) => h('button', { type: 'button', 'aria-selected': String(n === i), on: () => { sicherheit(n); scrollTo(0, 0); } }, x.kurz)));
+  app.replaceChildren(...k.teile.flatMap(t => [
+    t.titel ? h('h2', {}, t.titel) : null,
+    t.text ? h('p', { class: t.warnung ? 'warn' : false }, t.text) : null,
+    t.liste ? liste(t.nummeriert ? 'ol' : 'ul', t.liste) : null,
+    t.tabelle ? h('div', { class: 'tab' }, h('table', {}, h('thead', {}, h('tr', {}, t.kopf.map(x => h('th', { scope: 'col' }, x)))),
+      h('tbody', {}, t.tabelle.map(z => h('tr', {}, z.map((x, n) => h(n ? 'td' : 'th', n ? {} : { scope: 'row' }, x))))))) : null
+  ].filter(Boolean)), h('h2', {}, 'Quellen und Stand'), liste('ul', k.quellen));
 }
 function waehleOrt(id) { ort = ort === id || id == null ? null : id; fuelle(); }
 function fuelle() {
   const passt = b => !ort || (ORTE[b.id] || '').split(' ').includes(ort);
   const treffer = daten.bloecke.filter(passt);
   for (const g of document.querySelectorAll('[data-ort]')) g.setAttribute('aria-pressed', String(g.dataset.ort === ort));
+  const eintrag = b => h('li', {}, h('button', { type: 'button', on: () => oeffne(b) }, b.name, h('i', {}, '›')));
+  const fav = treffer.filter(b => favoriten.includes(b.id));
   $('#liste').replaceChildren(
     h('div', { class: 'status', role: 'status' }, h('span', {}, h('b', {}, ort ? TEILE[ort] : 'Alle Blöcke'), ` ${treffer.length}`),
       ort ? h('button', { type: 'button', on: () => waehleOrt(null) }, 'Alle anzeigen') : h('span', { class: 'mut' }, 'Körperteil antippen zum Filtern')),
+    fav.length ? h('section', { class: 'region fav' }, h('h2', {}, 'Favoriten', h('span', {}, String(fav.length))), h('ul', {}, fav.map(eintrag))) : '',
     ...[...new Set(treffer.map(b => b.region))].map(r => h('section', { class: 'region ' + (FARBE[r] || '') },
       h('h2', {}, r, h('span', {}, String(treffer.filter(b => b.region === r).length))),
-      h('ul', {}, treffer.filter(b => b.region === r).map(b => h('li', {}, h('button', { type: 'button', on: () => oeffne(b) }, b.name, h('i', {}, '›'))))))));
+      h('ul', {}, treffer.filter(b => b.region === r).map(eintrag)))));
 }
 function ladeFeld(knopf) {
   const feld = h('textarea', { rows: 4, 'aria-label': 'Text der Inhaltsdatei', placeholder: 'Oder hier den Text der .txt einfügen', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' });
@@ -136,8 +187,8 @@ function anleitung(offen) {
     teil('Einrichten', ['In Safari auf Teilen tippen, dann „Zum Home-Bildschirm“.', 'Die App ab jetzt vom Home-Bildschirm starten. Safari und die App speichern getrennt, also den Inhalt erst dort laden.']),
     teil('Inhalt als Datei laden', ['Die .txt in „Dateien“ sichern.', 'Hier „Inhaltsdatei laden“ antippen und die Datei auswählen.']),
     teil('Inhalt als Text einfügen', ['Die .txt öffnen, alles auswählen und kopieren.', 'Hier ins Textfeld tippen und „Einsetzen“ wählen. Der Text wird sofort übernommen.', 'Kommt „unvollständig“, wurde nicht alles kopiert. Dann den Weg über die Datei nehmen.']),
-    teil('Benutzen', ['Eintrag in der Liste rechts oder Struktur im Bild antippen: Sie wird in allen Bildern markiert. Nochmal tippen hebt die Auswahl auf.', '„Alle“ zeigt sämtliche Markierungen im Sonobild.', 'Der Pfeil unten rechts vergrößert ein Bild. Fotos und Grafiken öffnen sich auch beim Antippen.', 'Gestrichelt heißt: Grenze nicht sicher oder Sollverlauf.', 'Unten wechselst du zwischen Block, Ausbreitung, Lagerung und Bilder. Bei den Bildern springst du oben zur Kategorie.']),
-    teil('Inhalt aktualisieren', ['Auf der Startseite oben rechts „Inhalt“ antippen.', 'Neue Datei laden oder neuen Text einfügen. Der alte Inhalt wird ersetzt.']));
+    teil('Benutzen', ['Eintrag in der Liste rechts oder Struktur im Bild antippen: Sie wird in allen Bildern markiert. Nochmal tippen hebt die Auswahl auf.', '„Alle“ zeigt sämtliche Markierungen im Sonobild.', 'Der Pfeil unten rechts vergrößert ein Bild. Fotos und Grafiken öffnen sich auch beim Antippen.', 'Gestrichelt heißt: Grenze nicht sicher oder Sollverlauf.', 'Unten wechselst du zwischen Block, Ausbreitung, Lagerung und Bilder. Bei den Bildern springst du oben zur Kategorie.', 'Der Stern oben rechts merkt einen Block als Favorit, er steht dann ganz oben im Menü.', 'Unter „Eigene Notiz“ im Reiter Block kannst du z. B. euren Hausstandard eintragen.']),
+    teil('Inhalt aktualisieren', ['Auf der Startseite oben rechts „Inhalt“ antippen.', 'Neue Datei laden oder neuen Text einfügen. Der alte Inhalt wird ersetzt, Notizen und Favoriten bleiben.', 'Löschst du die App vom Home-Bildschirm, sind auch Notizen und Favoriten weg.']));
 }
 function verwalten() {
   block = null; tabs.hidden = true; $('#back').hidden = false; $('#more').hidden = true; $('#title').textContent = 'Inhalt';
@@ -145,13 +196,13 @@ function verwalten() {
   const weg = h('button', { class: 'btn sec', type: 'button', on: async () => {
     if (!sicher) { sicher = true; weg.textContent = 'Wirklich löschen? Nochmal tippen'; return; }
     await kv('readwrite', s => s.delete('daten')); daten = null; start();
-  } }, 'Inhalt von diesem Gerät löschen');
+  } }, 'Inhalt von diesem Gerät löschen (Notizen bleiben)');
   app.replaceChildren(h('p', {}, `${daten.bloecke.length} ${daten.bloecke.length === 1 ? 'Block' : 'Blöcke'}, Stand ${daten.stand}.`),
     ladeFeld('Neue Inhaltsdatei laden'), anleitung(false), weg);
 }
 function oeffne(b) {
   block = b; tab = 'block'; wahl = null; sono = 0;
-  $('#back').hidden = false; $('#more').hidden = true; $('#title').textContent = b.name; zeichne(); scrollTo(0, 0);
+  $('#back').hidden = false; $('#more').hidden = true; $('#title').textContent = b.name; stern(); zeichne(); scrollTo(0, 0);
 }
 function zeichne() {
   tabs.hidden = false;
@@ -226,6 +277,7 @@ function vBlock() {
     block.strukturen.map(s => h('button', { type: 'button', c: s.farbe, 'data-l': s.id, on: () => waehle(s.id) }, s.kurz)));
   return [h('div', { class: 'duo' }, pics, list),
     h('p', { class: 'mut' }, `${block.seite} Gestrichelt: Grenze nicht sicher oder Sollverlauf. Sono: ${block.sonos[sono].quelle}; Markierungen und Schemata selbst gezeichnet.`),
+    notizFeld(),
     h('h2', {}, 'Vorgehen'), liste('ol', block.schritte),
     ...(block.ablauf ? [h('h2', {}, 'Schritt für Schritt'), h('div', { class: 'two' }, block.ablauf.map(z => h('div', {}, zeichnung(z)))),
       h('p', { class: 'mut' }, block.ablauf[0].quelle)] : []),
@@ -322,5 +374,8 @@ $('#file').addEventListener('change', async ev => {
 });
 $('#back').addEventListener('click', () => { $('#full')?.remove(); start(); });
 $('#more').addEventListener('click', verwalten);
+$('#fav').addEventListener('click', merke);
 if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker.register('sw.js').catch(() => {});
-kv('readonly', s => s.get('daten')).then(d => { daten = d || null; }).catch(() => {}).then(start);
+Promise.all(['daten', 'notizen', 'favoriten'].map(k => kv('readonly', s => s.get(k)))).then(([d, n, f]) => {
+  daten = d || null; notizen = n || {}; favoriten = f || [];
+}).catch(() => {}).then(start);
