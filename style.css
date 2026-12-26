@@ -121,3 +121,4 @@ figure{margin:0}figcaption{margin-top:4px}
 table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.35}
 th,td{padding:9px 10px;text-align:left;vertical-align:top;border-top:1px solid var(--line)}
 thead th{border-top:0;color:var(--mut);font-weight:600}tbody th{font-weight:600}
+#tabs .eng{min-width:0;font-size:13px}

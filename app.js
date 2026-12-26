@@ -20,12 +20,6 @@ async function kv(mode, fn) {
 }
 
 /* ---------- Eigene Notizen und Favoriten ---------- */
-let notizUhr = 0;
-function notizSichern() {
-  if (!notizUhr) return; clearTimeout(notizUhr); notizUhr = 0;
-  const m = $('.notiz small');
-  kv('readwrite', s => s.put(notizen, 'notizen')).then(() => { if (m) m.textContent = 'Gespeichert'; }, () => { if (m) m.textContent = 'Nicht gespeichert, Speicher prüfen'; });
-}
 function notizFeld() {
   const id = block.id, stand = h('small', { role: 'status' }, 'Nur auf diesem Gerät. Keine Patientendaten.');
   const feld = h('textarea', { rows: 2, 'aria-label': 'Eigene Notiz', placeholder: 'z. B. Hausstandard' });
@@ -33,12 +27,13 @@ function notizFeld() {
   const hoch = () => { feld.style.height = 'auto'; feld.style.height = feld.scrollHeight + 2 + 'px'; };
   feld.addEventListener('input', () => {
     if (feld.value.trim()) notizen[id] = feld.value; else delete notizen[id];
-    hoch(); stand.textContent = 'Speichert …'; clearTimeout(notizUhr); notizUhr = setTimeout(notizSichern, 400);
+    hoch();
+    // bei jeder Eingabe sofort speichern: iOS beendet die App ohne Vorwarnung
+    kv('readwrite', s => s.put(notizen, 'notizen')).then(() => { stand.textContent = 'Gespeichert'; }, () => { stand.textContent = 'Nicht gespeichert, Speicher prüfen'; });
   });
-  feld.addEventListener('blur', notizSichern); requestAnimationFrame(hoch);
+  requestAnimationFrame(hoch);
   return h('section', { class: 'notiz' }, h('h2', {}, 'Eigene Notiz'), feld, stand);
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) notizSichern(); });
 function stern() {
   const b = $('#fav'); b.hidden = !block; if (!block) return;
   const an = favoriten.includes(block.id);
@@ -75,7 +70,7 @@ const liste = (tag, a) => h(tag, {}, a.map(t => h('li', {}, t)));
 
 /* ---------- Ansichten ---------- */
 function start() {
-  notizSichern(); block = null; stern(); tabs.hidden = true; $('#back').hidden = true; $('#title').textContent = 'Regio'; $('#more').hidden = !daten;
+  block = null; stern(); tabs.hidden = true; $('#back').hidden = true; $('#title').textContent = 'Regio'; $('#more').hidden = !daten;
   if (!daten) {
     app.replaceChildren(h('h2', {}, 'Inhalt laden'),
       h('p', {}, 'Diese App ist leer. Lade einmal deine Inhaltsdatei (.txt) oder füge ihren Text ein. Er bleibt nur auf diesem Gerät, danach geht alles offline.'),
@@ -147,7 +142,7 @@ function menue() {
 function sicherheit(i) {
   const { karten } = daten.sicherheit, k = karten[i];
   block = null; stern(); $('#back').hidden = false; $('#more').hidden = true; $('#title').textContent = k.titel; tabs.hidden = false;
-  tabs.replaceChildren(...karten.map((x, n) => h('button', { type: 'button', 'aria-selected': String(n === i), on: () => { sicherheit(n); scrollTo(0, 0); } }, x.kurz)));
+  tabs.replaceChildren(...karten.map((x, n) => h('button', { type: 'button', class: 'eng', 'aria-selected': String(n === i), on: () => { sicherheit(n); scrollTo(0, 0); } }, x.kurz)));
   app.replaceChildren(...k.teile.flatMap(t => [
     t.titel ? h('h2', {}, t.titel) : null,
     t.text ? h('p', { class: t.warnung ? 'warn' : false }, t.text) : null,
