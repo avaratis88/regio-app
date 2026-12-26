@@ -22,7 +22,7 @@ async function kv(mode, fn) {
 /* ---------- Eigene Notizen und Favoriten ---------- */
 function notizFeld() {
   const id = block.id, stand = h('small', { role: 'status' }, 'Nur auf diesem Gerät. Keine Patientendaten.');
-  const feld = h('textarea', { rows: 2, 'aria-label': 'Eigene Notiz', placeholder: 'z. B. Hausstandard' });
+  const feld = h('textarea', { rows: 1, 'aria-label': 'Eigene Notiz', placeholder: 'z. B. Hausstandard' });
   feld.value = notizen[id] || '';
   const hoch = () => { feld.style.height = 'auto'; feld.style.height = feld.scrollHeight + 2 + 'px'; };
   feld.addEventListener('input', () => {
@@ -45,13 +45,15 @@ function merke() {
 }
 
 /* ---------- DOM-Helfer ---------- */
+// Zahlenbereiche und Grenzwerte nicht über zwei Zeilen trennen: „24–30 h“, „≥ 12 h“
+const zusammen = t => t.replace(/(\d)–(?=\d)/g, '$1\u2060–\u2060').replace(/([≥≤<>±]) (?=\d)/g, '$1\u00a0').replace(/ (?=\*+$)/, '\u00a0');
 function h(tag, attrs, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (k === 'on') e.addEventListener('click', v); else if (k === 'c') e.style.setProperty('--c', v);
     else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
   }
-  e.append(...kids.flat().filter(x => x != null)); return e;
+  e.append(...kids.flat().filter(x => x != null).map(x => typeof x === 'string' ? zusammen(x) : x)); return e;
 }
 const NS = 'http://www.w3.org/2000/svg';
 // SVG aus der Inhaltsdatei: nur zeichnende Elemente, keine Skripte oder Verweise
@@ -95,13 +97,14 @@ const ORTE = {
   interkostal: 'brust bauch', pecs: 'brust', serratus: 'brust', paravertebral: 'brust ruecken', esp: 'ruecken', tap: 'bauch huefte', rektus: 'bauch', ql: 'bauch',
   spinale: 'ruecken bauch huefte oberschenkel knie unterschenkel fuss', pda: 'ruecken brust bauch huefte oberschenkel knie unterschenkel fuss', kaudal: 'huefte' };
 let ort = null;
+const REGION = { hals: 'hals', brust: 'rumpf', ruecken: 'rumpf', bauch: 'rumpf', huefte: 'bein', oberschenkel: 'bein', knie: 'bein', unterschenkel: 'bein', fuss: 'bein' }; // sonst Arm
 const FARBE = { 'Hals': 'hals', 'Obere Extremität': 'arm', 'Untere Extremität': 'bein', 'Rumpf': 'rumpf', 'Neuraxial': 'neuro' };
 
 function figur(hinten) {
   const el = (tag, a) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); return e; };
   const svg_ = el('svg', { viewBox: '0 0 200 452', class: 'figur' });
   const teil = (id, ...formen) => {
-    const g = el('g', { class: 'teil', 'data-ort': id, role: 'button', tabindex: '0', 'aria-label': `${TEILE[id]}${hinten ? ', Rückansicht' : ''}` });
+    const g = el('g', { class: 'teil ' + (REGION[id] || 'arm'), 'data-ort': id, role: 'button', tabindex: '0', 'aria-label': `${TEILE[id]}${hinten ? ', Rückansicht' : ''}` });
     for (const [tag, a] of formen) { g.append(el(tag, { ...a, class: 'treffer' }), el(tag, a)); }
     const w = () => waehleOrt(id);
     g.addEventListener('click', w);
@@ -313,22 +316,25 @@ function vBlock() {
       const g = svg(s.svg), vb = (g.getAttribute('viewBox') || '0 0 4 3').split(' ');
       for (const e of g.querySelectorAll('[data-s]')) { const st = block.strukturen.find(x => x.id === e.dataset.s); if (st) e.style.setProperty('--c', st.farbe); }
       const pic = h('div', { class: 'pic sch' }, g); pic.addEventListener('click', tippe);
-      return h('div', {}, h('div', { class: 'seg' }, h('button', { type: 'button', disabled: true }, s.titel)), lupe(pic, vb[2] / vb[3]));
-    }),
-    ...(block.zeichnungen || []).filter(z => z.sono == null || z.sono === sono).map(z =>
-      h('div', {}, h('div', { class: 'seg' }, h('button', { type: 'button', disabled: true }, z.titel)), zeichnung(z))),
-    ...(block.fotos || []).map(f => h('div', {}, h('div', { class: 'seg' }, h('button', { type: 'button', disabled: true }, f.titel)),
-      foto(f.bild, f.titel, 'foto'))));
+      return h('div', {}, h('div', { class: 'bt' }, s.titel), lupe(pic, vb[2] / vb[3]));
+    }));
+  const mit = (titel, bild_) => h('div', {}, h('div', { class: 'bt' }, titel), bild_);
+  const zusatz = (block.zeichnungen || []).filter(z => z.sono == null || z.sono === sono).map(z => mit(z.titel, zeichnung(z)));
+  const fotos = (block.fotos || []).map(f => mit(f.titel, foto(f.bild, f.titel)));
   const list = h('div', { class: 'list' }, h('button', { type: 'button', c: '#9db0b0', 'data-l': '*', on: () => waehle('*') }, 'Alle'),
     block.strukturen.map(s => h('button', { type: 'button', c: s.farbe, 'data-l': s.id, on: () => waehle(s.id) }, s.kurz)));
-  return [h('div', { class: 'duo' }, pics, list),
+  const ziel = (id, titel) => h('h2', { id }, titel);
+  const sprung = h('nav', { class: 'sprung kurz', 'aria-label': 'Abschnitte' }, [['vorgehen', 'Vorgehen'], ...(block.ablauf ? [['ablauf', 'Schritte']] : []), ['eckdaten', 'Eckdaten'], ['risiken', 'Risiken']]
+    .map(([id, t]) => h('button', { type: 'button', on: () => document.getElementById(id).scrollIntoView() }, t)));
+  return [sprung, h('div', { class: 'duo' }, pics, list),
+    zusatz.length ? h('div', { class: 'two' }, zusatz) : null, fotos.length ? h('div', { class: 'fotos' }, fotos) : null,
     h('p', { class: 'mut' }, `${block.seite} Gestrichelt: Grenze nicht sicher oder Sollverlauf. Sono: ${block.sonos[sono].quelle}; Markierungen und Schemata selbst gezeichnet.`),
     notizFeld(),
-    h('h2', {}, 'Vorgehen'), liste('ol', block.schritte),
-    ...(block.ablauf ? [h('h2', {}, 'Schritt für Schritt'), h('div', { class: 'two' }, block.ablauf.map(z => h('div', {}, zeichnung(z)))),
+    ziel('vorgehen', 'Vorgehen'), h('ol', { class: 'schritte' }, block.schritte.map(t => h('li', {}, h('span', {}, t)))),
+    ...(block.ablauf ? [ziel('ablauf', 'Schritt für Schritt'), h('div', { class: 'two' }, block.ablauf.map(z => h('div', {}, zeichnung(z)))),
       h('p', { class: 'mut' }, block.ablauf[0].quelle)] : []),
-    h('h2', {}, 'Eckdaten'), h('dl', { class: 'facts' }, block.fakten.flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)])),
-    h('h2', {}, 'Risiken'), h('p', {}, block.risiken)];
+    ziel('eckdaten', 'Eckdaten'), h('dl', { class: 'facts' }, block.fakten.flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)])),
+    ziel('risiken', 'Risiken'), h('p', {}, block.risiken)].filter(Boolean);
 }
 function waehle(id) {
   wahl = wahl === id ? null : id;
@@ -355,8 +361,8 @@ function markiere() {
 }
 function vTome() {
   const a = block.ausbreitung;
-  return [...a.flatMap(t => [h('h2', {}, t.titel),
-      h('div', { class: t.breit ? 'tome breit' : 'tome' }, foto(t.bild, t.titel, 'hell'), liste('ul', t.text))]),
+  return [h('div', { class: 'tome-reihe' }, a.map(t => h('section', {}, h('h2', {}, t.titel),
+      h('div', { class: t.breit ? 'tome breit' : 'tome' }, foto(t.bild, t.titel, 'hell'), liste('ul', t.text))))),
     a.length === 1 ? h('p', { class: 'mut' }, 'Für diesen Block ist nur diese Grafik aus dem Buch hinterlegt.') : null,
     h('p', { class: 'mut' }, (a[0].titel === 'Innervation' ? '' : 'Rot: erwartete Ausbreitung. ') + block.ausbreitungQuelle)].filter(Boolean);
 }
@@ -365,8 +371,8 @@ function vLage() {
   const z = block.zeichnungen || [];
   const sonde = fotos.length || z.length ? [h('h2', {}, 'Schallkopf ansetzen'),
     ...z.map(x => h('figure', { class: 'galerie' }, zeichnung(x), h('figcaption', {}, x.titel), h('figcaption', { class: 'mut' }, x.quelle))),
-    h('div', { class: 'two' }, fotos.map(f =>
-    h('figure', {}, foto(f.bild, f.titel, 'foto'), h('figcaption', { class: 'mut' }, f.titel))))] : [];
+    fotos.length ? h('div', { class: 'fotos' }, fotos.map(f =>
+    h('figure', {}, foto(f.bild, f.titel), h('figcaption', { class: 'mut' }, f.titel)))) : null].filter(Boolean) : [];
   return [...sonde, h('h2', {}, 'Lagern'), h('div', { class: 'two' }, zeichnung(l),
     foto(l.bild, 'Lagerung')),
     liste('ul', l.punkte), h('p', { class: 'mut' }, `${l.svgHinweis} Foto: ${l.quelle}`)];
