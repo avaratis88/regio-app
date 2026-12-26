@@ -129,14 +129,65 @@ function figur(hinten) {
   return h('figure', {}, svg_, h('figcaption', {}, hinten ? 'hinten' : 'vorn'));
 }
 
+/* ---------- Suche nach OP und Block ---------- */
+let suche = '';
+// Umlaute, ihre Umschreibung (ae, oe, ue) und Bindestriche gleich behandeln
+const glatt = s => s.toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/([ao])e/g, '$1').replace(/(^|[^aeoq])ue/g, '$1u');
+const worte = s => glatt(s).split(/[^a-z0-9]+/).filter(Boolean);
+// jedes Suchwort muss am Wortanfang oder (ab 3 Zeichen) am Wortende stehen, ab 4 Zeichen auch im Wort; „Hüfttep“ findet auch „Hüft-TEP“. 0 = kein Treffer
+function rang(q, name, auch) {
+  const w = worte(q), n = worte(name), a = worte(auch || ''), eng = w.join('');
+  const drin = l => w.every(x => l.some(y => y.startsWith(x) || x.length > 2 && y.endsWith(x) || x.length > 3 && y.includes(x)));
+  const dicht = l => eng.length > 3 && l.join('').includes(eng);
+  if (!w.length) return 0;
+  if (n.includes(eng) || a.includes(eng) || n.join('').startsWith(eng)) return 4;
+  if (drin(n) || dicht(n)) return 3;
+  return drin([...n, ...a]) || (auch || '').split(' ').some(t => dicht(worte(t))) ? 2 : 0;
+}
+const finde = (l, name, auch) => l.map(x => [rang(suche, name(x), auch(x)), x]).filter(x => x[0]).sort((x, y) => y[0] - x[0]).map(x => x[1]);
+function opKarte(o) {
+  const gruppe_ = (art, titel) => {
+    const l = o.bloecke.filter(x => x[1] === art).map(([id, , text]) => [daten.bloecke.find(b => b.id === id), text]).filter(x => x[0]);
+    return l.length ? [h('h3', {}, titel), h('ul', {}, l.map(([b, text]) => h('li', {}, h('button', { type: 'button', on: () => oeffne(b) },
+      h('span', {}, b.name, text ? h('small', {}, text) : null), h('i', {}, '›')))))] : [];
+  };
+  return h('section', { class: 'region op' }, h('h2', {}, o.name), gruppe_('a', 'Zur Anästhesie geeignet'), gruppe_('s', 'Analgesie oder Ergänzung'),
+    h('p', { class: 'mut' }, o.hinweis ? h('b', {}, o.hinweis) : null, 'Quelle: ' + o.quelle));
+}
+function treffer() {
+  const ops = daten.ops?.liste || [], namen = daten.ops?.namen || {};
+  const o = finde(ops, x => x.name, x => x.auch), b = finde(daten.bloecke, x => x.name, x => namen[x.id]);
+  const setze = t => { suche = t; $('#suche').value = t; zeigeSuche(); scrollTo(0, 0); };
+  const knopf = (text, fn) => h('li', {}, h('button', { type: 'button', on: fn }, text, h('i', {}, '›')));
+  const bl = b.length ? h('section', { class: 'region' }, h('h2', {}, 'Blöcke', h('span', {}, String(b.length))), h('ul', {}, b.map(x => knopf(x.name, () => oeffne(x))))) : null;
+  // viele Eingriffe: erst eine kurze Auswahlliste
+  const viele = (l, titel) => h('section', { class: 'region' }, h('h2', {}, titel, h('span', {}, String(l.length))), h('ul', {}, l.map(x => knopf(x.name, () => setze(x.name)))));
+  const genau = o.filter(x => glatt(x.name) === glatt(suche.trim())), zeig = genau.length ? genau : o;
+  return [h('p', { class: 'mut', role: 'status' }, o.length || b.length ? 'Vorschläge aus den hinterlegten Lehrbüchern. Du entscheidest im Einzelfall.' : ops.length ? 'Nichts gefunden. Diese Eingriffe sind hinterlegt:' : 'Nichts gefunden. Für die Suche nach OPs bitte die neue Inhaltsdatei laden.'),
+    ...(genau.length ? [] : [bl]), ...(zeig.length > 3 ? [viele(zeig, 'Eingriffe')] : zeig.map(opKarte)), ...(genau.length ? [bl] : []),
+    !o.length && !b.length && ops.length ? viele(ops, 'Alle Eingriffe') : null].filter(Boolean);
+}
+function zeigeSuche() {
+  const an = !!worte(suche).length;
+  $('#leeren').hidden = !suche; $('#treffer').hidden = !an; $('.menue').hidden = an; if ($('.sicher')) $('.sicher').hidden = an;
+  $('#treffer').replaceChildren(...(an ? treffer() : []));
+}
+function suchFeld() {
+  const feld = h('input', { id: 'suche', type: 'search', placeholder: daten.ops ? 'OP oder Block suchen, z. B. Hüft-TEP' : 'Block suchen', 'aria-label': 'OP oder Block suchen', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search' });
+  feld.value = suche;
+  feld.addEventListener('input', () => { suche = feld.value; zeigeSuche(); });
+  feld.addEventListener('keydown', e => { if (e.key === 'Enter') feld.blur(); });
+  return h('div', { class: 'suche' }, feld, h('button', { id: 'leeren', type: 'button', 'aria-label': 'Suche leeren', on: () => { suche = feld.value = ''; zeigeSuche(); feld.focus(); } }, '×'));
+}
+
 function menue() {
   const liste_ = h('div', { id: 'liste' });
   const karten = daten.sicherheit?.karten || [];
-  app.replaceChildren(karten.length ? h('nav', { class: 'sicher', 'aria-label': 'Sicherheit' }, karten.map((k, i) =>
+  app.replaceChildren(suchFeld(), h('div', { id: 'treffer' }), karten.length ? h('nav', { class: 'sicher', 'aria-label': 'Sicherheit' }, karten.map((k, i) =>
     h('button', { type: 'button', class: k.dringend ? 'rot' : false, on: () => { sicherheit(i); scrollTo(0, 0); } }, k.kurz))) : '',
   h('div', { class: 'menue' },
     h('div', { class: 'koerper' }, h('div', { class: 'figuren' }, figur(false), figur(true))), liste_));
-  fuelle();
+  fuelle(); zeigeSuche();
 }
 /* ---------- Sicherheits-Karte ---------- */
 function sicherheit(i) {
@@ -182,7 +233,7 @@ function anleitung(offen) {
     teil('Einrichten', ['In Safari auf Teilen tippen, dann „Zum Home-Bildschirm“.', 'Die App ab jetzt vom Home-Bildschirm starten. Safari und die App speichern getrennt, also den Inhalt erst dort laden.']),
     teil('Inhalt als Datei laden', ['Die .txt in „Dateien“ sichern.', 'Hier „Inhaltsdatei laden“ antippen und die Datei auswählen.']),
     teil('Inhalt als Text einfügen', ['Die .txt öffnen, alles auswählen und kopieren.', 'Hier ins Textfeld tippen und „Einsetzen“ wählen. Der Text wird sofort übernommen.', 'Kommt „unvollständig“, wurde nicht alles kopiert. Dann den Weg über die Datei nehmen.']),
-    teil('Benutzen', ['Eintrag in der Liste rechts oder Struktur im Bild antippen: Sie wird in allen Bildern markiert. Nochmal tippen hebt die Auswahl auf.', '„Alle“ zeigt sämtliche Markierungen im Sonobild.', 'Der Pfeil unten rechts vergrößert ein Bild. Fotos und Grafiken öffnen sich auch beim Antippen.', 'Gestrichelt heißt: Grenze nicht sicher oder Sollverlauf.', 'Unten wechselst du zwischen Block, Ausbreitung, Lagerung und Bilder. Bei den Bildern springst du oben zur Kategorie.', 'Der Stern oben rechts merkt einen Block als Favorit, er steht dann ganz oben im Menü.', 'Unter „Eigene Notiz“ im Reiter Block kannst du z. B. euren Hausstandard eintragen.']),
+    teil('Benutzen', ['Oben auf der Startseite eine OP oder einen Block suchen, z. B. „Hüft-TEP“, „Sectio“ oder „TUR-B“.', 'Eintrag in der Liste rechts oder Struktur im Bild antippen: Sie wird in allen Bildern markiert. Nochmal tippen hebt die Auswahl auf.', '„Alle“ zeigt sämtliche Markierungen im Sonobild.', 'Der Pfeil unten rechts vergrößert ein Bild. Fotos und Grafiken öffnen sich auch beim Antippen.', 'Gestrichelt heißt: Grenze nicht sicher oder Sollverlauf.', 'Unten wechselst du zwischen Block, Ausbreitung, Lagerung und Bilder. Bei den Bildern springst du oben zur Kategorie.', 'Der Stern oben rechts merkt einen Block als Favorit, er steht dann ganz oben im Menü.', 'Unter „Eigene Notiz“ im Reiter Block kannst du z. B. euren Hausstandard eintragen.']),
     teil('Inhalt aktualisieren', ['Auf der Startseite oben rechts „Inhalt“ antippen.', 'Neue Datei laden oder neuen Text einfügen. Der alte Inhalt wird ersetzt, Notizen und Favoriten bleiben.', 'Löschst du die App vom Home-Bildschirm, sind auch Notizen und Favoriten weg.']));
 }
 function verwalten() {
